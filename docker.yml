@@ -1,7 +1,7 @@
 # Docker Compose: docker compose -f docker.yml up -d --build
 services:
   end-dev:
-    image: end-dev:trixie
+    image: end-dev:1.0.0
     build:
       context: .
       dockerfile: Dockerfile
@@ -10,10 +10,13 @@ services:
     ports:
       - "${END_DEV_SSH_BIND:-0.0.0.0}:62180:62180/tcp"
     volumes:
-      - end-dev-home:/home
+      - end-dev-data:/my-data
+      - end-dev-ssh:/var/lib/end-dev/ssh
     # Only SSH is published; forward development Web UI ports over SSH.
     # No privileged mode, host network, Docker socket or USB passthrough.
 
 volumes:
-  end-dev-home:
-    name: end-dev-home
+  end-dev-data:
+    name: end-dev-data
+  end-dev-ssh:
+    name: end-dev-ssh

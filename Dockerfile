@@ -3,12 +3,13 @@ FROM debian:trixie-slim
 
 LABEL org.opencontainers.image.title="end-dev" \
       org.opencontainers.image.description="Headless MaaEnd Web UI development environment" \
-      org.opencontainers.image.base.name="debian:trixie-slim"
+      org.opencontainers.image.base.name="debian:trixie-slim" \
+      org.opencontainers.image.version="1.0.0"
 
 ENV LANG=C.UTF-8
 
 # Native runtime libraries, SSH/SFTP and generic development tools.
-# Install language runtimes (uv/Python, Node.js, Go, etc.) under /home/user1.
+# Install language runtimes (uv/Python, Node.js, Go, etc.) under /my-data/.home.
 RUN set -eux; \
     apt-get update; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -21,10 +22,12 @@ RUN set -eux; \
         procps iproute2; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*; \
     if ! getent group 10 >/dev/null; then groupadd --gid 10 user1; fi; \
-    useradd --uid 1001 --gid 10 --create-home --home-dir /home/user1 \
+    install -d -o 1001 -g 10 -m 0750 /my-data; \
+    useradd --uid 1001 --gid 10 --create-home --home-dir /my-data/.home \
         --shell /bin/bash --password '*' user1; \
-    chmod 0750 /home/user1; \
+    chmod 0750 /my-data/.home; \
     install -d -m 0755 /run/sshd; \
+    install -d -o 0 -g 0 -m 0700 /var/lib/end-dev/ssh; \
     rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
 
 # Use a dedicated configuration to avoid distribution defaults or drop-ins
@@ -34,8 +37,8 @@ Port 62180
 AddressFamily any
 ListenAddress 0.0.0.0
 ListenAddress ::
-HostKey /home/.ssh-host-keys/ssh_host_ed25519_key
-HostKey /home/.ssh-host-keys/ssh_host_rsa_key
+HostKey /var/lib/end-dev/ssh/ssh_host_ed25519_key
+HostKey /var/lib/end-dev/ssh/ssh_host_rsa_key
 
 UsePAM yes
 PermitRootLogin no
@@ -62,29 +65,34 @@ COPY --chmod=0755 <<'EOF' /usr/local/bin/end-dev-entrypoint
 #!/bin/sh
 set -eu
 
-# Initialize only an absent home; never recursively change existing volume data.
-if [ ! -d /home/user1 ]; then
-    install -d -o 1001 -g 10 -m 0750 /home/user1
-    cp -a /etc/skel/. /home/user1/
-    chown -R 1001:10 /home/user1
-fi
-if [ -L /home/user1 ] || [ "$(stat -c '%u:%g' /home/user1)" != "1001:10" ]; then
-    echo >&2 "end-dev: /home/user1 must be a real directory owned by 1001:10"
+# The development volume belongs to user1. Refuse unexpected ownership
+# instead of recursively changing existing data or a host bind mount.
+if [ -L /my-data ] || [ "$(stat -c '%u:%g' /my-data)" != "1001:10" ]; then
+    echo >&2 "end-dev: /my-data must be a real directory owned by 1001:10"
     exit 1
 fi
 
-# Store per-deployment SSH host keys in the persistent volume, not the image.
-# /home must be root-owned and not writable by unprivileged users.
-if [ "$(stat -c '%u' /home)" != "0" ] || [ -n "$(find /home -maxdepth 0 -perm /022 -print)" ]; then
-    echo >&2 "end-dev: /home must be owned by root and not group/other writable"
+# Initialize an absent home as the unprivileged user.
+if [ -L /my-data/.home ]; then
+    echo >&2 "end-dev: /my-data/.home must not be a symlink"
     exit 1
 fi
-keys=/home/.ssh-host-keys
-if [ -L "$keys" ]; then
-    echo >&2 "end-dev: SSH host key directory must not be a symlink"
+if [ ! -e /my-data/.home ]; then
+    runuser -u user1 -- sh -c 'umask 027; mkdir /my-data/.home; cp -R /etc/skel/. /my-data/.home/'
+fi
+if [ ! -d /my-data/.home ] || [ "$(stat -c '%u:%g' /my-data/.home)" != "1001:10" ]; then
+    echo >&2 "end-dev: /my-data/.home must be a directory owned by 1001:10"
     exit 1
 fi
-install -d -o 0 -g 0 -m 0700 "$keys"
+
+# SSH host keys are root-owned and stored in a separate infrastructure volume.
+# Never read or write root-owned host keys within a user-writable directory.
+keys=/var/lib/end-dev/ssh
+if [ -L "$keys" ] || [ "$(stat -c '%u:%g' "$keys")" != "0:0" ]; then
+    echo >&2 "end-dev: SSH host key directory must be owned by root"
+    exit 1
+fi
+chmod 0700 "$keys"
 if [ ! -s "$keys/ssh_host_ed25519_key" ]; then
     ssh-keygen -q -t ed25519 -N '' -f "$keys/ssh_host_ed25519_key"
 fi
@@ -97,8 +105,8 @@ install -d -m 0755 /run/sshd
 exec "$@"
 EOF
 
-WORKDIR /home/user1
-VOLUME ["/home"]
+WORKDIR /my-data
+VOLUME ["/my-data", "/var/lib/end-dev/ssh"]
 EXPOSE 62180/tcp
 STOPSIGNAL SIGTERM
 
