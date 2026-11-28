@@ -4,7 +4,7 @@ FROM debian:trixie-slim
 LABEL org.opencontainers.image.title="end-dev" \
       org.opencontainers.image.description="Headless MaaEnd Web UI development environment" \
       org.opencontainers.image.base.name="debian:trixie-slim" \
-      org.opencontainers.image.version="1.0.2"
+      org.opencontainers.image.version="1.0.3"
 
 ENV LANG=C.UTF-8
 
@@ -16,7 +16,7 @@ RUN set -eux; \
         adb ca-certificates tini \
         libatomic1 libdbus-1-3 libglib2.0-0t64 libgomp1 libstdc++6 \
         libpipewire-0.3-0t64 libei1 \
-        openssh-server openssh-client openssh-sftp-server \
+        openssh-server openssh-client openssh-sftp-server sudo \
         bash coreutils findutils grep sed gawk diffutils patch \
         ripgrep fd-find jq tree file less bat fzf \
         git nano gh git-lfs git-delta \
@@ -36,6 +36,9 @@ RUN set -eux; \
     useradd --uid 1001 --gid 10 --create-home --home-dir /my-data/.home \
         --shell /bin/bash --password '*' user1; \
     chmod 0750 /my-data/.home; \
+    printf '%s\n' 'user1 ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/90-user1; \
+    chmod 0440 /etc/sudoers.d/90-user1; \
+    visudo -c; \
     install -d -m 0755 /run/sshd; \
     install -d -o 0 -g 0 -m 0700 /var/lib/end-dev/ssh; \
     rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub

@@ -6,7 +6,7 @@ on:
       version:
         description: Release version
         required: true
-        default: '1.0.2'
+        default: '1.0.3'
         type: string
 
 concurrency:
@@ -69,7 +69,7 @@ jobs:
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=end-dev-arm64
           cache-to: type=gha,mode=max,scope=end-dev-arm64
-      - name: Verify published images and SSH login
+      - name: Verify published images, SSH login, and sudo
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           VERSION: ${{ inputs.version }}
@@ -96,9 +96,9 @@ jobs:
           docker exec -u user1 "$container" mkdir -m 0700 -p /my-data/.home/.ssh
           docker exec -i -u user1 "$container" sh -c 'umask 077; cat > /my-data/.home/.ssh/authorized_keys' < "$temp/id.pub"
           for attempt in {1..20}; do
-            if uid=$(ssh -i "$temp/id" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes \
+            if ssh -i "$temp/id" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes \
               -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$temp/known_hosts" \
-              -o ConnectTimeout=2 user1@127.0.0.1 id -u) && [ "$uid" = 1001 ]; then
+              -o ConnectTimeout=2 user1@127.0.0.1 'test "$(id -u)" = 1001 && test "$(sudo -n -i id -u)" = 0'; then
               docker stop "$container"
               test "$(docker inspect -f '{{.State.ExitCode}}' "$container")" = 0
               exit 0
