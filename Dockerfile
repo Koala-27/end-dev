@@ -4,7 +4,7 @@ FROM debian:trixie-slim
 LABEL org.opencontainers.image.title="end-dev" \
       org.opencontainers.image.description="Headless MaaEnd Web UI development environment" \
       org.opencontainers.image.base.name="debian:trixie-slim" \
-      org.opencontainers.image.version="1.0.1"
+      org.opencontainers.image.version="1.0.2"
 
 ENV LANG=C.UTF-8
 
@@ -17,9 +17,19 @@ RUN set -eux; \
         libatomic1 libdbus-1-3 libglib2.0-0t64 libgomp1 libstdc++6 \
         libpipewire-0.3-0t64 libei1 \
         openssh-server openssh-client openssh-sftp-server \
-        curl wget git xz-utils unzip zip file less \
-        build-essential pkg-config cmake ninja-build \
-        procps iproute2; \
+        bash coreutils findutils grep sed gawk diffutils patch \
+        ripgrep fd-find jq tree file less bat fzf \
+        git nano gh git-lfs git-delta \
+        curl wget iproute2 iputils-ping dnsutils netcat-openbsd \
+        openssl lsof traceroute socat iperf3 \
+        procps psmisc htop strace ltrace time tmux ncdu util-linux \
+        tar gzip xz-utils zip unzip 7zip zstd bzip2 rsync \
+        imagemagick ffmpeg \
+        build-essential pkg-config cmake ninja-build binutils \
+        gdb ccache clang clang-format clang-tidy patchelf \
+        sqlite3 shellcheck shfmt gettext-base dos2unix; \
+    ln -sf /usr/bin/fdfind /usr/local/bin/fd; \
+    ln -sf /usr/bin/batcat /usr/local/bin/bat; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*; \
     if ! getent group 10 >/dev/null; then groupadd --gid 10 user1; fi; \
     install -d -o 1001 -g 10 -m 0750 /my-data; \

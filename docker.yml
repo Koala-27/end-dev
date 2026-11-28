@@ -1,7 +1,7 @@
 # Docker Compose: docker compose -f docker.yml up -d --build
 services:
   end-dev:
-    image: end-dev:1.0.1
+    image: end-dev:1.0.2
     build:
       context: .
       dockerfile: Dockerfile
