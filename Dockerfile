@@ -4,7 +4,7 @@ FROM debian:trixie-slim
 LABEL org.opencontainers.image.title="end-dev" \
       org.opencontainers.image.description="Headless MaaEnd Web UI development environment" \
       org.opencontainers.image.base.name="debian:trixie-slim" \
-      org.opencontainers.image.version="1.0.3"
+      org.opencontainers.image.version="1.0.4"
 
 ENV LANG=C.UTF-8
 
@@ -16,6 +16,9 @@ RUN set -eux; \
         adb ca-certificates tini \
         libatomic1 libdbus-1-3 libglib2.0-0t64 libgomp1 libstdc++6 \
         libpipewire-0.3-0t64 libei1 \
+        libnspr4 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 \
+        libcups2t64 libxcomposite1 libxdamage1 libatspi2.0-0t64 \
+        fonts-noto-cjk \
         openssh-server openssh-client openssh-sftp-server sudo \
         bash coreutils findutils grep sed gawk diffutils patch \
         ripgrep fd-find jq tree file less bat fzf \
