@@ -4,7 +4,7 @@ FROM debian:trixie-slim
 LABEL org.opencontainers.image.title="end-dev" \
       org.opencontainers.image.description="Headless MaaEnd Web UI development environment" \
       org.opencontainers.image.base.name="debian:trixie-slim" \
-      org.opencontainers.image.version="1.0.0"
+      org.opencontainers.image.version="1.0.1"
 
 ENV LANG=C.UTF-8
 
@@ -67,7 +67,7 @@ set -eu
 
 # The development volume belongs to user1. Refuse unexpected ownership
 # instead of recursively changing existing data or a host bind mount.
-if [ -L /my-data ] || [ "$(stat -c '%u:%g' /my-data)" != "1001:10" ]; then
+if [ -L /my-data ] || [ ! -d /my-data ] || [ "$(stat -c '%u:%g' /my-data)" != "1001:10" ]; then
     echo >&2 "end-dev: /my-data must be a real directory owned by 1001:10"
     exit 1
 fi
@@ -88,7 +88,7 @@ fi
 # SSH host keys are root-owned and stored in a separate infrastructure volume.
 # Never read or write root-owned host keys within a user-writable directory.
 keys=/var/lib/end-dev/ssh
-if [ -L "$keys" ] || [ "$(stat -c '%u:%g' "$keys")" != "0:0" ]; then
+if [ -L "$keys" ] || [ ! -d "$keys" ] || [ "$(stat -c '%u:%g' "$keys")" != "0:0" ]; then
     echo >&2 "end-dev: SSH host key directory must be owned by root"
     exit 1
 fi
